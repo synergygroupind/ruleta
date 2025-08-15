@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ruleta de Asignación de Tareas</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        text-align: center;
+        background: linear-gradient(135deg, #7a131d, #ccab63);
+        color: white;
+        min-height: 100vh;
+        padding: 20px;
+    }
+    textarea, input {
+        width: 90%;
+        margin: 5px 0;
+        padding: 8px;
+        border-radius: 5px;
+        border: none;
+        font-size: 14px;
+        resize: none;
+    }
+    button {
+        margin-top: 10px;
+        padding: 10px 20px;
+        font-size: 16px;
+        background-color: yellow;
+        color: black;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+    }
+    button:hover { background-color: orange; }
+    .ruleta-container {
+        position: relative;
+        width: 300px;
+        height: 300px;
+        margin: 20px auto;
+    }
+    canvas {
+        border-radius: 50%;
+        background-color: white;
+    }
+    .flecha {
+        position: absolute;
+        top: -20px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 0;
+        height: 0;
+        border-left: 15px solid transparent;
+        border-right: 15px solid transparent;
+        border-bottom: 30px solid yellow;
+    }
+    .resultado, .asignaciones {
+        background: rgba(0,0,0,0.3);
+        padding: 10px;
+        border-radius: 8px;
+        margin-top: 15px;
+    }
+    .asignaciones ul {
+        list-style: none;
+        padding: 0;
+        text-align: left;
+    }
+    .asignaciones li {
+        background: rgba(255,255,255,0.1);
+        margin: 5px 0;
+        padding: 5px;
+        border-radius: 5px;
+    }
+</style>
+</head>
+<body>
+
+<h1>🎯 Ruleta de Tareas</h1>
+
+<label>Escribe los nombres (separados por coma):</label>
+<textarea id="nombres" placeholder="Ejemplo: Ana, Juan, Pedro"></textarea>
+
+<label>Escribe las tareas (separadas por coma):</label>
+<textarea id="tareas" placeholder="Ejemplo: Limpiar, Investigar, Presentar"></textarea>
+
+<button onclick="configurarRuleta()">Configurar Ruleta</button>
+
+<div class="ruleta-container">
+    <div class="flecha"></div>
+    <canvas id="ruleta" width="300" height="300"></canvas>
+</div>
+<button onclick="girar()">Girar Ruleta</button>
+
+<div class="resultado" id="resultado"></div>
+
+<div class="asignaciones">
+    <h3>📋 Asignaciones</h3>
+    <ul id="listaAsignaciones"></ul>
+</div>
+
+<script>
+    let tareas = [];
+    let nombres = [];
+    let colores = [];
+    let anguloInicio = 0;
+    let girando = false;
+    let indicePersona = 0;
+    const ctx = document.getElementById("ruleta").getContext("2d");
+
+    function configurarRuleta() {
+        nombres = document.getElementById("nombres").value.split(",").map(n => n.trim()).filter(n => n);
+        tareas = document.getElementById("tareas").value.split(",").map(t => t.trim()).filter(t => t);
+
+        if (nombres.length < 1 || tareas.length < 1) {
+            alert("Debes escribir al menos un nombre y una tarea.");
+            return;
+        }
+
+        colores = generarColores(tareas.length);
+        indicePersona = 0;
+        document.getElementById("listaAsignaciones").innerHTML = "";
+        dibujarRuleta();
+    }
+
+    function generarColores(num) {
+        return Array.from({ length: num }, () => `hsl(${Math.floor(Math.random()*360)},80%,50%)`);
+    }
+
+    function dibujarRuleta() {
+        ctx.clearRect(0, 0, 300, 300);
+        let totalSegmentos = tareas.length;
+        let anguloSegmento = (2 * Math.PI) / totalSegmentos;
+
+        for (let i = 0; i < totalSegmentos; i++) {
+            let angulo = anguloInicio + i * anguloSegmento;
+            ctx.beginPath();
+            ctx.moveTo(150, 150);
+            ctx.arc(150, 150, 150, angulo, angulo + anguloSegmento);
+            ctx.fillStyle = colores[i];
+            ctx.fill();
+            ctx.save();
+            ctx.translate(150, 150);
+            ctx.rotate(angulo + anguloSegmento / 2);
+            ctx.textAlign = "right";
+            ctx.fillStyle = "white";
+            ctx.font = "bold 14px Arial";
+            ctx.fillText(tareas[i], 140, 5);
+            ctx.restore();
+        }
+    }
+
+    function girar() {
+        if (girando || tareas.length === 0) return;
+        girando = true;
+
+        let vueltas = Math.floor(Math.random() * 3) + 4;
+        let anguloFinal = anguloInicio + vueltas * 2 * Math.PI + Math.random() * 2 * Math.PI;
+        let duracion = 3000;
+        let inicio = null;
+
+        function animar(timestamp) {
+            if (!inicio) inicio = timestamp;
+            let progreso = (timestamp - inicio) / duracion;
+            if (progreso < 1) {
+                anguloInicio = anguloFinal * easeOutCubic(progreso);
+                dibujarRuleta();
+                requestAnimationFrame(animar);
+            } else {
+                anguloInicio = anguloFinal % (2 * Math.PI);
+                dibujarRuleta();
+                asignarTarea();
+                girando = false;
+            }
+        }
+        requestAnimationFrame(animar);
+    }
+
+    function easeOutCubic(t) {
+        return (--t) * t * t + 1;
+    }
+
+    function asignarTarea() {
+        if (tareas.length === 0) {
+            document.getElementById("resultado").textContent = "✅ Todas las tareas han sido asignadas.";
+            return;
+        }
+
+        let totalSegmentos = tareas.length;
+        let anguloSegmento = (2 * Math.PI) / totalSegmentos;
+        let anguloSeleccionado = (2 * Math.PI - anguloInicio + Math.PI / 2) % (2 * Math.PI);
+        let indiceTarea = Math.floor(anguloSeleccionado / anguloSegmento) % totalSegmentos;
+
+        let persona = nombres[indicePersona];
+        let tarea = tareas[indiceTarea];
+
+        document.getElementById("resultado").textContent = `📌 ${persona} hará: ${tarea}`;
+
+        let li = document.createElement("li");
+        li.textContent = `${persona} → ${tarea}`;
+        document.getElementById("listaAsignaciones").appendChild(li);
+
+        tareas.splice(indiceTarea, 1);
+        colores.splice(indiceTarea, 1);
+        indicePersona = (indicePersona + 1) % nombres.length;
+
+        dibujarRuleta();
+    }
+</script>
+
+</body>
+</html>
